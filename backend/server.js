@@ -45,7 +45,69 @@ app.post('/api/ventas', (req, res) => {
         });
     });
 });
+// 3. RUTA PARA OBTENER EL HISTORIAL DE VENTAS (Nuevo)
+app.get('/api/ventas', (req, res) => {
+    const query = `
+        SELECT v.id, p.nombre, v.cantidad, v.total, v.fecha_hora 
+        FROM ventas v 
+        JOIN productos p ON v.producto_id = p.id 
+        ORDER BY v.fecha_hora DESC
+    `;
+    db.query(query, (err, results) => {
+        if (err) return res.status(500).send(err);
+        res.json(results);
+    });
+});
 
+// 4. RUTA PARA AGREGAR UN NUEVO PRODUCTO CON CATEGORÍA (Actualizado)
+app.post('/api/productos', (req, res) => {
+    const { nombre, precio, stock, categoria } = req.body;
+    db.query('INSERT INTO productos (nombre, precio, stock, categoria) VALUES (?, ?, ?, ?)', 
+    [nombre, precio, stock, categoria], (err, result) => {
+        if (err) return res.status(500).send(err);
+        res.json({ mensaje: 'Producto agregado correctamente', id: result.insertId });
+    });
+});
+// 5. RUTA PARA EDITAR UN PRODUCTO EXISTENTE (Nuevo)
+app.put('/api/productos/:id', (req, res) => {
+    const { id } = req.params;
+    const { nombre, precio, stock } = req.body;
+    
+    db.query(
+        'UPDATE productos SET nombre = ?, precio = ?, stock = ? WHERE id = ?',
+        [nombre, precio, stock, id],
+        (err, result) => {
+            if (err) return res.status(500).send(err);
+            res.json({ mensaje: 'Producto actualizado con éxito' });
+        }
+    );
+});
+// 6. RUTA PARA ELIMINAR UN PRODUCTO (Nuevo)
+app.delete('/api/productos/:id', (req, res) => {
+    const { id } = req.params;
+    db.query('DELETE FROM productos WHERE id = ?', [id], (err, result) => {
+        if (err) return res.status(500).send(err);
+        res.json({ mensaje: 'Producto eliminado correctamente' });
+    });
+});
+
+// 7. RUTA PARA OBTENER VENTAS FILTRADAS POR FECHA (Nuevo)
+app.get('/api/ventas/filtradas', (req, res) => {
+    const { fecha } = req.query; // Ejemplo: '2026-07-22'
+    
+    db.query(
+        `SELECT v.id, p.nombre, v.cantidad, v.total, v.fecha_hora 
+         FROM ventas v 
+         JOIN productos p ON v.producto_id = p.id 
+         WHERE DATE(v.fecha_hora) = ?
+         ORDER BY v.fecha_hora DESC`,
+        [fecha],
+        (err, result) => {
+            if (err) return res.status(500).send(err);
+            res.json(result);
+        }
+    );
+});
 // Encendemos el servidor en el puerto 5000
 app.listen(5000, () => {
     console.log('Servidor backend corriendo en http://localhost:5000');
