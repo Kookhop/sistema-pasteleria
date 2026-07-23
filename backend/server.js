@@ -82,15 +82,29 @@ app.put('/api/productos/:id', (req, res) => {
         }
     );
 });
-// 6. RUTA PARA ELIMINAR UN PRODUCTO (Nuevo)
+// Ruta para eliminar producto y sus ventas asociadas (Integridad referencial)
 app.delete('/api/productos/:id', (req, res) => {
     const { id } = req.params;
-    db.query('DELETE FROM productos WHERE id = ?', [id], (err, result) => {
-        if (err) return res.status(500).send(err);
-        res.json({ mensaje: 'Producto eliminado correctamente' });
+    
+    // Primero eliminamos las ventas asociadas para evitar el error de llave foránea
+    const queryVentas = 'DELETE FROM ventas WHERE producto_id = ?';
+    db.query(queryVentas, [id], (err) => {
+        if (err) {
+            console.error(err);
+            return res.status(500).json({ error: 'Error al limpiar el historial del producto' });
+        }
+        
+        // Una vez borradas las ventas de ese producto, procedemos a borrar el producto
+        const queryProducto = 'DELETE FROM productos WHERE id = ?';
+        db.query(queryProducto, [id], (err, result) => {
+            if (err) {
+                console.error(err);
+                return res.status(500).json({ error: 'Error al eliminar el producto' });
+            }
+            res.json({ mensaje: 'Producto eliminado correctamente' });
+        });
     });
 });
-
 // 7. RUTA PARA OBTENER VENTAS FILTRADAS POR FECHA (Nuevo)
 app.get('/api/ventas/filtradas', (req, res) => {
     const { fecha } = req.query; // Ejemplo: '2026-07-22'
@@ -107,6 +121,24 @@ app.get('/api/ventas/filtradas', (req, res) => {
             res.json(result);
         }
     );
+});
+// Ruta de Login conectada a la base de datos MySQL
+app.post('/api/login', (req, res) => {
+    const { usuario, password } = req.body;
+    
+    const query = 'SELECT * FROM usuarios WHERE usuario = ? AND password = ?';
+    db.query(query, [usuario, password], (err, results) => {
+        if (err) {
+            console.error(err);
+            return res.status(500).json({ exito: false, mensaje: 'Error en el servidor' });
+        }
+        
+        if (results.length > 0) {
+            res.json({ exito: true, mensaje: '¡Bienvenido al sistema!' });
+        } else {
+            res.json({ exito: false, mensaje: 'Usuario o contraseña incorrectos' });
+        }
+    });
 });
 // Encendemos el servidor en el puerto 5000
 app.listen(5000, () => {
